@@ -1,4 +1,5 @@
 import os
+import json
 import requests
 from playwright.sync_api import sync_playwright
 
@@ -11,24 +12,17 @@ API = f"https://api.telegram.org/bot{TOKEN}"
 
 
 def msg(text):
-    requests.post(f"{API}/sendMessage",
-                  data={"chat_id": CHAT, "text": text[:4000]})
+    for i in range(0, len(text), 3500):
+        requests.post(f"{API}/sendMessage",
+                      data={"chat_id": CHAT, "text": text[i:i + 3500]})
 
 
-def photo(path, caption):
-    with open(path, "rb") as f:
-        requests.post(f"{API}/sendPhoto",
-                      data={"chat_id": CHAT, "caption": caption},
-                      files={"photo": f})
-
-
-calls = []
+captured = []
 
 
 def on_response(r):
-    ctype = r.headers.get("content-type") or ""
-    if "json" in ctype:
-        calls.append(r.url.split("?")[0])
+    if "/Connect/" in r.url and "hosts" in r.url.lower():
+        captured.append(r)
 
 
 try:
@@ -37,8 +31,6 @@ try:
         page = browser.new_page(viewport={"width": 1280, "height": 1500})
         page.on("response", on_response)
         page.goto(URL, wait_until="networkidle")
-        page.screenshot(path="before.png")
-        photo("before.png", "Giris oncesi sayfa")
 
         pw = page.locator("input[type=password]").first
         if pw.count() > 0:
@@ -51,10 +43,23 @@ try:
 
         if "find-a-host" not in page.url:
             page.goto(URL, wait_until="networkidle")
-        page.wait_for_timeout(5000)
-        page.screenshot(path="after.png")
-        photo("after.png", "Giris sonrasi: " + page.url.split("?")[0])
-        msg("JSON adresleri:\n" + "\n".join(sorted(set(calls))[:30]))
+        page.wait_for_timeout(6000)
+
+        out = []
+        for r in captured:
+            req = r.request
+            try:
+                body = r.text()
+            except Exception as e:
+                body = "okunamadi: " + repr(e)
+            out.append({
+                "method": req.method,
+                "url": r.url,
+                "post_data": req.post_data,
+                "status": r.status,
+                "body": body[:3000],
+            })
+        msg(json.dumps(out, indent=1, ensure_ascii=False))
         browser.close()
 except Exception as e:
     msg("Hata: " + repr(e))
