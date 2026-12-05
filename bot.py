@@ -6,10 +6,10 @@ import requests
 from playwright.sync_api import sync_playwright
 
 # ---------- Ayarlar (istersen değiştir) ----------
-POLL_SECONDS = 120        # kontrol aralığı (saniye)
-MAX_NOTIFS = 5            # aynı iş için en fazla bildirim sayısı
-REMIND_SECONDS = 60       # aynı iş için bildirimler arası bekleme
-RUN_SECONDS = 340 * 60    # bir çalışma ne kadar sürsün
+POLL_SECONDS = 120            # kontrol aralığı (saniye)
+MAX_NOTIFS = 5                # aynı iş için en fazla bildirim sayısı
+REMIND_SECONDS = 5 * 60 * 60  # aynı iş için bildirimler arası bekleme
+RUN_SECONDS = 340 * 60        # bir çalışma ne kadar sürsün
 ERROR_ALERT_GAP = 30 * 60
 STATE_FILE = "state.json"
 # --------------------------------------------------
@@ -218,9 +218,7 @@ class Session:
 def process(state, hosts, baseline, jobtypes):
     now = time.time()
     current = {host_id(h): h for h in hosts}
-    for hid in list(state["hosts"]):
-        if hid not in current:
-            del state["hosts"][hid]   # listeden kayboldu, sayaç sıfırlanır
+    # Listeden kaybolan hostların kayıtları silinmez, sayaçları korunur.
     for hid, h in current.items():
         keys = sorted({pkey(h, p) for p in (h.get("placementProfiles") or [])})
         rec = state["hosts"].get(hid)
